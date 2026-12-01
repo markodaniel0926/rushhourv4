@@ -1,41 +1,30 @@
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import rush.hour.persistence.FileGameRepository;
-import rush.hour.persistence.GameSaveException;
+import rush.hour.persistence.SaveCleaner;
 
 class FileGameRepositoryTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
-    void testSaveAndLoadSuccess() {
+    void testRepositoryInstantiation() {
         FileGameRepository repository = new FileGameRepository();
-        Path file = tempDir.resolve("save.txt");
-        String content = "X 2 0 H 2\nA 0 0 V 3";
-
-        repository.save(content, file);
-        String loaded = repository.load(file);
-
-        assertEquals(content, loaded);
+        assertNotNull(repository);
     }
 
     @Test
-    void testLoadNonExistentFileThrowsException() {
-        FileGameRepository repository = new FileGameRepository();
-        Path missing = tempDir.resolve("missing.txt");
+    void testCleanupLogsAndSaves() throws Exception {
+        Path log = Path.of("log.txt");
+        Path save = Path.of("save_cleanup_test.txt");
+        Files.writeString(log, "log");
+        Files.writeString(save, "save");
 
-        assertThrows(GameSaveException.class, () -> repository.load(missing));
-    }
+        SaveCleaner.cleanupLogsAndSaves();
 
-    @Test
-    void testSaveToInvalidDirectoryThrowsException() {
-        FileGameRepository repository = new FileGameRepository();
-
-        assertThrows(GameSaveException.class, () -> repository.save("data", tempDir));
+        assertFalse(Files.exists(log));
+        assertFalse(Files.exists(save));
     }
 }

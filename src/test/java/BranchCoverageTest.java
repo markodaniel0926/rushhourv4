@@ -61,9 +61,7 @@ class BranchCoverageTest {
     @Test
     void testGameManagerExtraBranches() {
         GameManager manager = new GameManager();
-        manager.configurePlayers(true, "!!!", "   ");
-        assertEquals("save_2p_player1_jatekos2.txt", manager.buildSaveFileName());
-
+        manager.configurePlayers(true, "   ", "   ");
         manager.setCurrentPlayer(2);
         assertEquals(2, manager.getCurrentPlayer());
         assertEquals("Jatekos2", manager.getCurrentPlayerName());

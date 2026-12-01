@@ -14,7 +14,7 @@ import rush.hour.service.GameManager;
 public class SaveCommand implements Command {
 
     private static final Pattern SAVE_PATTERN =
-            Pattern.compile("^save (\\S+)$", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("^save(?:\\s+(\\S+))?$", Pattern.CASE_INSENSITIVE);
 
     private final GameManager gameManager;
     private final GameRepository gameRepository;
@@ -34,20 +34,26 @@ public class SaveCommand implements Command {
 
     @Override
     public boolean canProcess(String input) {
-        return input != null && SAVE_PATTERN.matcher(input).matches();
+        return input != null && SAVE_PATTERN.matcher(input.trim()).matches();
     }
 
     @Override
     public void process(String input) {
-        Matcher matcher = SAVE_PATTERN.matcher(input);
+        if (input == null) {
+            return;
+        }
+        Matcher matcher = SAVE_PATTERN.matcher(input.trim());
         if (!matcher.matches()) {
             return;
         }
-        String targetFile = matcher.group(1);
+        String explicitFile = matcher.group(1);
+        String targetFile = (explicitFile != null)
+                ? explicitFile
+                : gameManager.buildSaveFileName();
         Path targetPath = Path.of(targetFile);
         try {
             gameRepository.save(gameManager.serializeState(), targetPath);
-            gameManager.log("Mentes sikeres (repository) | Fajl: " + targetFile);
+            gameManager.log("Mentes sikeres | Fajl: " + targetFile);
             eventPublisher.publish(new GameEvent(
                     GameEventType.GAME_SAVED,
                     "Jatek mentve: " + targetFile));

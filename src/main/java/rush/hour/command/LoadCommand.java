@@ -14,7 +14,7 @@ import rush.hour.service.GameManager;
 public class LoadCommand implements Command {
 
     private static final Pattern LOAD_PATTERN =
-            Pattern.compile("^load (\\S+)$", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("^load(?:\\s+(\\S+))?$", Pattern.CASE_INSENSITIVE);
 
     private final GameManager gameManager;
     private final GameRepository gameRepository;
@@ -34,23 +34,31 @@ public class LoadCommand implements Command {
 
     @Override
     public boolean canProcess(String input) {
-        return input != null && LOAD_PATTERN.matcher(input).matches();
+        return input != null && LOAD_PATTERN.matcher(input.trim()).matches();
     }
 
     @Override
     public void process(String input) {
-        Matcher matcher = LOAD_PATTERN.matcher(input);
+        if (input == null) {
+            return;
+        }
+        Matcher matcher = LOAD_PATTERN.matcher(input.trim());
         if (!matcher.matches()) {
             return;
         }
-        Path sourceFile = Path.of(matcher.group(1));
+        String explicitFile = matcher.group(1);
+        String sourceName = (explicitFile != null)
+                ? explicitFile
+                : gameManager.buildSaveFileName();
+        Path sourceFile = Path.of(sourceName);
         try {
             String rawContent = gameRepository.load(sourceFile);
             gameManager.deserializeState(rawContent);
             eventPublisher.publish(new GameEvent(
                     GameEventType.GAME_LOADED,
-                    "Jatek betoltve: " + sourceFile));
+                    "Jatek betoltve: " + sourceName));
         } catch (GameSaveException | IllegalArgumentException | IllegalStateException e) {
+            gameManager.log("Betoltesi hiba (" + sourceName + "): " + e.getMessage());
             eventPublisher.publish(new GameEvent(
                     GameEventType.ERROR,
                     e.getMessage()));

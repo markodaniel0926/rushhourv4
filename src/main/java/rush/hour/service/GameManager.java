@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
@@ -14,12 +13,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import rush.hour.model.Board;
 import rush.hour.model.Orientation;
 import rush.hour.model.Vehicle;
 
 /**
- * Jatekallapot, palyabetoltes, mentes es logolas kezelese.
+ * Jatekallapot, palyabetoltes es logolas kezelese.
  */
 public class GameManager {
 
@@ -56,6 +56,11 @@ public class GameManager {
         return twoPlayerMode;
     }
 
+    /**
+     * Ketjatekos mod beallitasa.
+     *
+     * @param twoPlayerMode igaz, ha 2 jatekos mod aktiv
+     */
     public void setTwoPlayerMode(final boolean twoPlayerMode) {
         this.twoPlayerMode = twoPlayerMode;
         if (!twoPlayerMode) {
@@ -86,6 +91,10 @@ public class GameManager {
 
     /**
      * Jatekosnevek beallitasa az aktualis modhoz.
+     *
+     * @param twoPlayers igaz, ha 2 jatekos mod
+     * @param p1 elso jatekos neve
+     * @param p2 masodik jatekos neve
      */
     public void configurePlayers(final boolean twoPlayers, final String p1, final String p2) {
         this.twoPlayerMode = twoPlayers;
@@ -102,6 +111,8 @@ public class GameManager {
 
     /**
      * Aktualis jatekos kijelzett neve.
+     *
+     * @return az aktiv jatekos neve
      */
     public String getCurrentPlayerName() {
         if (!twoPlayerMode || currentPlayer == 1) {
@@ -111,19 +122,23 @@ public class GameManager {
     }
 
     /**
-     * Mod- es nevspecifikus mentesi fajlnev eloallitasa.
+     * Modhoz es jatekosnev(ek)hez kotott mentesi fajlnev.
+     *
+     * @return a generalt mentesi fajlnev
      */
     public String buildSaveFileName() {
-        String n1 = sanitizeFilePart(player1Name, "player1");
+        String n1 = sanitizeFilePart(player1Name, "jatekos1");
         if (twoPlayerMode) {
-            String n2 = sanitizeFilePart(player2Name, "player2");
+            String n2 = sanitizeFilePart(player2Name, "jatekos2");
             return "save_2p_" + n1 + "_" + n2 + ".txt";
         }
         return "save_1p_" + n1 + ".txt";
     }
 
     /**
-     * Palya betoltese classpath resource-bol (pl. /map.txt).
+     * Palya betoltese classpath resource-bol.
+     *
+     * @param resourcePath az eroforras utvonala
      */
     public void loadInitialBoardFromResource(final String resourcePath) {
         InputStream in = GameManager.class.getResourceAsStream(resourcePath);
@@ -157,7 +172,7 @@ public class GameManager {
                 continue;
             }
             String id = parts[0].trim();
-            Orientation orientation = Orientation.valueOf(parts[1].trim().toUpperCase());
+            Orientation orientation = Orientation.valueOf(parts[1].trim().toUpperCase(Locale.ROOT));
             int row = Integer.parseInt(parts[2].trim());
             int col = Integer.parseInt(parts[3].trim());
             int rawLength = Integer.parseInt(parts[4].trim());
@@ -177,6 +192,10 @@ public class GameManager {
 
     /**
      * Lepes ellenorzese es vegrehajtasa.
+     *
+     * @param vehicle a mozgatando jarmu
+     * @param delta a lepes merteke es iranya
+     * @return igaz, ha a lepes ervenyes volt
      */
     public boolean applyMove(final Vehicle vehicle, final int delta) {
         if (vehicle == null || !validator.isValidMove(board, vehicle, delta)) {
@@ -205,6 +224,8 @@ public class GameManager {
 
     /**
      * Aktualis jatekallas szoveges szerializalasa a perzisztencia reteghez.
+     *
+     * @return a szerializalt jatekallas
      */
     public String serializeState() {
         List<String> out = new ArrayList<>();
@@ -222,53 +243,14 @@ public class GameManager {
 
     /**
      * Szoveges mentesi tartalom visszatoltese a jatekallapotba.
+     *
+     * @param rawContent a beolvasott mentesi fajl tartalma
      */
     public void deserializeState(final String rawContent) {
         if (rawContent == null || rawContent.isBlank()) {
             throw new IllegalArgumentException("Ures mentesi tartalom.");
         }
         List<String> lines = Arrays.asList(rawContent.split("\\R"));
-        applyLoadedLines(lines, "persistence");
-    }
-
-    /**
-     * Jatekallas mentese az aktualis modhoz es jatekosnevekhez tartozo fajlba.
-     */
-    public String saveGame(final String targetPath) {
-        Path path = Paths.get(targetPath);
-        try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
-            }
-            Files.writeString(path, serializeState(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            log("Mentesi hiba (" + targetPath + "): " + e.getMessage());
-            throw new IllegalStateException("Nem sikerult menteni: " + targetPath, e);
-        }
-        log("Mentes sikeres | Fajl: " + targetPath
-                + " | Mod: " + (twoPlayerMode ? "2P" : "1P")
-                + " | Aktualis jatekos: " + getCurrentPlayerName());
-        return targetPath;
-    }
-
-    /**
-     * Jatekallas visszatoltese fajlbol.
-     */
-    public void loadGame(final String sourcePath) {
-        Path path = Paths.get(sourcePath);
-        if (!Files.exists(path)) {
-            throw new IllegalArgumentException("A mentesi fajl nem letezik: " + sourcePath);
-        }
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(path, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new IllegalStateException("Hiba a mentes olvasasakor: " + sourcePath, e);
-        }
-        applyLoadedLines(lines, sourcePath);
-    }
-
-    private void applyLoadedLines(final List<String> lines, final String sourceLabel) {
         String fileMode = null;
         int loadedCurrentPlayer = 1;
         String loadedP1 = "";
@@ -295,24 +277,23 @@ public class GameManager {
             } else if (line.startsWith("V;")) {
                 String[] parts = line.split(";");
                 if (parts.length != 6) {
-                    throw new IllegalArgumentException("Ervenytelen jarmusor a mentesben: " + line);
+                    throw new IllegalArgumentException(
+                            "Ervenytelen jarmusor a mentesben: " + line);
                 }
-                String id = parts[1].trim();
-                Orientation orientation = Orientation.valueOf(parts[2].trim().toUpperCase());
-                int row = Integer.parseInt(parts[3].trim());
-                int col = Integer.parseInt(parts[4].trim());
-                int length = Integer.parseInt(parts[5].trim());
-                loadedBoard.addVehicle(new Vehicle(id, row, col, length, orientation));
+                loadedBoard.addVehicle(new Vehicle(
+                        parts[1].trim(),
+                        Integer.parseInt(parts[3].trim()),
+                        Integer.parseInt(parts[4].trim()),
+                        Integer.parseInt(parts[5].trim()),
+                        Orientation.valueOf(parts[2].trim().toUpperCase(Locale.ROOT))));
             }
         }
 
         if ("2P".equals(fileMode) && !twoPlayerMode) {
-            log("Elutasitott betoltes: 2 jatekos mentes 1 jatekos modban (" + sourceLabel + ")");
             throw new IllegalStateException(
                     "Ez egy 2 jatekos mentes, 1 jatekos modban nem toltheto be!");
         }
         if ("1P".equals(fileMode) && twoPlayerMode) {
-            log("Elutasitott betoltes: 1 jatekos mentes 2 jatekos modban (" + sourceLabel + ")");
             throw new IllegalStateException(
                     "Ez egy 1 jatekos mentes, 2 jatekos modban nem toltheto be!");
         }
@@ -326,13 +307,14 @@ public class GameManager {
         if ("2P".equals(fileMode) && !loadedP2.isEmpty()) {
             this.player2Name = loadedP2;
         }
-        log("Betoltes sikeres | Forras: " + sourceLabel
-                + " | Mod: " + (twoPlayerMode ? "2P" : "1P")
+        log("Betoltes sikeres | Mod: " + (twoPlayerMode ? "2P" : "1P")
                 + " | Aktualis jatekos: " + getCurrentPlayerName());
     }
 
     /**
      * Esemeny kiirasa a log.txt fajlba.
+     *
+     * @param message a naplozando uzenet
      */
     public void log(final String message) {
         String entry = "[" + LocalDateTime.now().format(TS_FORMAT) + "] " + message
@@ -358,10 +340,10 @@ public class GameManager {
     }
 
     private String sanitizeFilePart(final String raw, final String fallback) {
-        String cleaned = sanitizeLabel(raw, fallback)
-                .toLowerCase()
-                .replaceAll("[^a-z0-9_-]+", "_")
-                .replaceAll("^_+|_+$", "");
+        if (raw == null) {
+            return fallback;
+        }
+        String cleaned = raw.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_");
         return cleaned.isEmpty() ? fallback : cleaned;
     }
 }
